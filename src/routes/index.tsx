@@ -16,6 +16,7 @@ import {
 } from "@/lib/optimizer";
 import { InvestmentForm } from "@/components/InvestmentForm";
 import { AllocationPie, ReturnsBar, RiskBar } from "@/components/ResultCharts";
+import { KnapsackVisualizer } from "@/components/KnapsackVisualizer";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -203,6 +204,23 @@ function Index() {
             </CardContent>
           </Card>
         )}
+
+        {/* Knapsack DP visualization */}
+        <Card>
+          <CardHeader>
+            <CardTitle>How the DP picks the optimal portfolio</CardTitle>
+            <CardDescription>
+              Watch the 0/1 Knapsack table fill row-by-row, then backtrack to reveal which investments are taken vs skipped.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <KnapsackVisualizer
+              investments={investments}
+              budget={budget}
+              riskPenalty={(100 - riskTolerance) / 100 * 0.6}
+            />
+          </CardContent>
+        </Card>
 
         <footer className="text-center text-xs text-muted-foreground py-6">
           Built with a 0/1 Knapsack DP solver · O(n × budget) time complexity

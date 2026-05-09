@@ -117,6 +117,86 @@ export function optimizePortfolio(
   };
 }
 
+/**
+ * Build a visualization-friendly DP table for the 0/1 knapsack.
+ * Uses a coarse `bucket` size so the table is small enough to render.
+ * Returns the table, the path of cells visited during backtracking,
+ * and which items were chosen.
+ */
+export interface DPTrace {
+  items: Investment[];
+  buckets: number[];          // capacity column labels (in currency)
+  table: number[][];          // [n+1][cap+1] of profit values
+  pathCells: { i: number; c: number; taken: boolean }[]; // backtracking path
+  chosenIds: string[];
+  bucketSize: number;
+  capUnits: number;
+}
+
+export function buildDPTrace(
+  investments: Investment[],
+  budget: number,
+  riskPenalty = 0,
+  maxCols = 14,
+): DPTrace {
+  const items = investments.filter((i) => i.amount > 0 && i.amount <= budget);
+  // Choose a bucket size so we have at most `maxCols` columns
+  const rawBucket = Math.max(1, Math.ceil(budget / maxCols));
+  // Round bucket to a "nice" number
+  const niceSteps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  let bucketSize = niceSteps.find((s) => s >= rawBucket) ?? rawBucket;
+  const capUnits = Math.floor(budget / bucketSize);
+
+  const scaled = items.map((it) => {
+    const w = Math.max(1, Math.round(it.amount / bucketSize));
+    const p =
+      ((it.amount * it.expectedReturn) / 100) *
+      (1 - riskPenalty * ((RISK_SCORE[it.risk] - 1) / 2));
+    return { it, w, p };
+  });
+
+  const n = scaled.length;
+  const table: number[][] = Array.from({ length: n + 1 }, () =>
+    new Array(capUnits + 1).fill(0),
+  );
+  for (let i = 1; i <= n; i++) {
+    const { w, p } = scaled[i - 1];
+    for (let c = 0; c <= capUnits; c++) {
+      table[i][c] = table[i - 1][c];
+      if (w <= c) {
+        const take = table[i - 1][c - w] + p;
+        if (take > table[i][c]) table[i][c] = take;
+      }
+    }
+  }
+
+  // Backtrack
+  const pathCells: { i: number; c: number; taken: boolean }[] = [];
+  const chosenIds: string[] = [];
+  let c = capUnits;
+  for (let i = n; i >= 1; i--) {
+    const taken = table[i][c] !== table[i - 1][c];
+    pathCells.push({ i, c, taken });
+    if (taken) {
+      chosenIds.push(scaled[i - 1].it.id);
+      c -= scaled[i - 1].w;
+    }
+  }
+  pathCells.reverse();
+
+  const buckets = Array.from({ length: capUnits + 1 }, (_, k) => k * bucketSize);
+
+  return {
+    items,
+    buckets,
+    table,
+    pathCells,
+    chosenIds,
+    bucketSize,
+    capUnits,
+  };
+}
+
 export const SAMPLE_INVESTMENTS: Investment[] = [
   { id: "1", name: "Reliance Stock", type: "Stock", amount: 5000, expectedReturn: 14, risk: "High" },
   { id: "2", name: "SBI Bond", type: "Bond", amount: 3000, expectedReturn: 7, risk: "Low" },
