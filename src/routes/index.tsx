@@ -16,6 +16,7 @@ import {
 } from "@/lib/optimizer";
 import { InvestmentForm } from "@/components/InvestmentForm";
 import { AllocationPie, ReturnsBar, RiskBar } from "@/components/ResultCharts";
+import { KnapsackVisualizer } from "@/components/KnapsackVisualizer";
 
 export const Route = createFileRoute("/")({
   component: Index,
